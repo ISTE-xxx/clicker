@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">AutoClicker</string>
+    <string name="accessibility_desc">Служба выполняет нажатия на экране по запросу пользователя.</string>
+    <string name="interval_label">Интервал между нажатиями (мс)</string>
+    <string name="interval_hint">1000</string>
+    <string name="accessibility_button">Настроить службу доступности</string>
+    <string name="overlay_button">Разрешить отображение поверх окон</string>
+    <string name="start_button">Показать плавающую панель</string>
+    <string name="interval_error">Введите интервал больше нуля.</string>
+    <string name="overlay_required">Сначала разрешите отображение поверх окон.</string>
+    <string name="service_notification">Плавающая панель автокликера активна</string>
+    <string name="floating_panel_title">AutoClicker · перетащите</string>
+    <string name="start_clicking">СТАРТ</string>
+    <string name="stop_clicking">СТОП</string>
+    <string name="choose_point">ТОЧКА</string>
+    <string name="point_hint">Коснитесь экрана, чтобы выбрать точку нажатия</string>
+    <string name="accessibility_required">Включите службу AutoClicker в настройках доступности.</string>
+    <string name="point_selected">Точка нажатия установлена.</string>
+</resources>
