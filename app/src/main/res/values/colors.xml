@@ -1,0 +1,11 @@
+<resources>
+    <color name="surface">#111318</color>
+    <color name="surface_card">#1C1F27</color>
+    <color name="surface_input">#282B34</color>
+    <color name="accent">#FF7A24</color>
+    <color name="accent_deep">#E9581B</color>
+    <color name="text_primary">#F7F3EE</color>
+    <color name="text_secondary">#A8A9B0</color>
+    <color name="button_text">#18120E</color>
+    <color name="stroke">#343741</color>
+</resources>

@@ -9,12 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -32,6 +32,7 @@ class FloatingButtonService : Service() {
     private var panelParams: WindowManager.LayoutParams? = null
     private var intervalMs = DEFAULT_INTERVAL_MS
     private var startButton: Button? = null
+    private var clickCountLabel: TextView? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +62,7 @@ class FloatingButtonService : Service() {
 
     override fun onDestroy() {
         AutoClickService.instance?.stop()
+        onClickCountChanged = null
         removeOverlay(pointSelectionView)
         removeOverlay(panelView)
         pointSelectionView = null
@@ -112,30 +114,49 @@ class FloatingButtonService : Service() {
 
     private fun showFloatingPanel() {
         val density = resources.displayMetrics.density
+        val preferences = getSharedPreferences(AutoClickService.PREFERENCES_NAME, MODE_PRIVATE)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(8))
-            setBackgroundColor(Color.rgb(35, 40, 54))
+            setPadding(dp(12), dp(9), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(28, 31, 39))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(62, 65, 76))
+            }
         }
 
         val handle = TextView(this).apply {
             text = getString(R.string.floating_panel_title)
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(dp(6), dp(4), dp(6), dp(8))
+            setTextColor(Color.rgb(190, 190, 198))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(5), dp(5), dp(5), dp(10))
             setOnTouchListener(PanelDragListener(panel))
         }
-        startButton = Button(this).apply {
-            text = getString(R.string.start_clicking)
+        clickCountLabel = TextView(this).apply {
+            text = getString(
+                R.string.floating_clicks,
+                preferences.getLong(AutoClickService.PREF_CLICK_COUNT, 0L)
+            )
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(5), dp(3), dp(5), dp(8))
+        }
+        startButton = createControlButton(getString(R.string.start_clicking), primary = true).apply {
             setOnClickListener { toggleClicking(this) }
         }
-        val pointButton = Button(this).apply {
-            text = getString(R.string.choose_point)
+        val pointButton = createControlButton(getString(R.string.choose_point), primary = false).apply {
             setOnClickListener { showPointSelector() }
         }
         panel.addView(handle)
+        panel.addView(clickCountLabel)
         panel.addView(startButton)
         panel.addView(pointButton)
+
+        onClickCountChanged = { count ->
+            clickCountLabel?.post {
+                clickCountLabel?.text = getString(R.string.floating_clicks, count)
+            }
+        }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -154,6 +175,28 @@ class FloatingButtonService : Service() {
         panelView = panel
         windowManager.addView(panel, params)
     }
+
+    private fun createControlButton(label: String, primary: Boolean): Button =
+        Button(this).apply {
+            text = label
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(if (primary) Color.rgb(24, 18, 14) else Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(if (primary) Color.rgb(255, 122, 36) else Color.rgb(40, 43, 52))
+                cornerRadius = dp(13).toFloat()
+                if (!primary) setStroke(dp(1), Color.rgb(67, 70, 82))
+            }
+            setPadding(dp(10), 0, dp(10), 0)
+            minHeight = dp(45)
+            minimumHeight = dp(45)
+            val layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(45)
+            )
+            layoutParams.bottomMargin = dp(7)
+            this.layoutParams = layoutParams
+        }
 
     private fun toggleClicking(button: Button) {
         val clickService = AutoClickService.instance
@@ -176,6 +219,11 @@ class FloatingButtonService : Service() {
 
         val selector = PointSelectionView(this).apply {
             setOnTouchListener { view, event ->
+                if (event.action == MotionEvent.ACTION_DOWN ||
+                    event.action == MotionEvent.ACTION_MOVE
+                ) {
+                    updateMarker(event.x, event.y)
+                }
                 if (event.action == MotionEvent.ACTION_UP) {
                     val clickService = AutoClickService.instance
                     if (clickService == null) {
@@ -262,10 +310,17 @@ class FloatingButtonService : Service() {
     }
 
     private class PointSelectionView(context: Context) : View(context) {
+        private var markerX = -1f
+        private var markerY = -1f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 18f * resources.displayMetrics.density
+            textSize = 16f * resources.displayMetrics.density
             textAlign = Paint.Align.CENTER
+        }
+        private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 122, 36)
+            style = Paint.Style.STROKE
+            strokeWidth = 3f * resources.displayMetrics.density
         }
 
         init {
@@ -274,12 +329,36 @@ class FloatingButtonService : Service() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            val markerRadius = 22f * resources.displayMetrics.density
+            if (markerX >= 0f && markerY >= 0f) {
+                canvas.drawCircle(markerX, markerY, markerRadius, markerPaint)
+                canvas.drawLine(
+                    markerX - markerRadius - 10,
+                    markerY,
+                    markerX + markerRadius + 10,
+                    markerY,
+                    markerPaint
+                )
+                canvas.drawLine(
+                    markerX,
+                    markerY - markerRadius - 10,
+                    markerX,
+                    markerY + markerRadius + 10,
+                    markerPaint
+                )
+            }
             canvas.drawText(
                 context.getString(R.string.point_hint),
                 width / 2f,
-                height / 2f,
+                height / 2f + markerRadius * 2,
                 paint
             )
+        }
+
+        fun updateMarker(x: Float, y: Float) {
+            markerX = x
+            markerY = y
+            invalidate()
         }
     }
 
@@ -288,5 +367,8 @@ class FloatingButtonService : Service() {
         private const val CHANNEL_ID = "autoclicker_controls"
         private const val NOTIFICATION_ID = 1001
         private const val DEFAULT_INTERVAL_MS = 1_000L
+
+        @Volatile
+        var onClickCountChanged: ((Long) -> Unit)? = null
     }
 }

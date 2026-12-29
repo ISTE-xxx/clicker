@@ -36,8 +36,15 @@ class AutoClickService : AccessibilityService() {
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
                         clickCount += 1
+                        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                            .edit()
+                            .putLong(PREF_CLICK_COUNT, clickCount)
+                            .apply()
+                        FloatingButtonService.onClickCountChanged?.invoke(clickCount)
                         if (clickCount % SOUND_EVERY_CLICKS == 0L) {
-                            playClickMilestoneSound()
+                            val soundEnabled = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                                .getBoolean(PREF_SOUND_ENABLED, true)
+                            if (soundEnabled) playClickMilestoneSound()
                         }
                     }
                 },
@@ -53,6 +60,8 @@ class AutoClickService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        clickCount = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getLong(PREF_CLICK_COUNT, 0L)
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
@@ -118,6 +127,11 @@ class AutoClickService : AccessibilityService() {
         private const val DEFAULT_INTERVAL_MS = 1_000L
         private const val GESTURE_DURATION_MS = 1L
         private const val SOUND_EVERY_CLICKS = 100L
+
+        const val PREFERENCES_NAME = "autoclicker_settings"
+        const val PREF_INTERVAL_MS = "interval_ms"
+        const val PREF_CLICK_COUNT = "click_count"
+        const val PREF_SOUND_ENABLED = "sound_enabled"
 
         @Volatile
         @JvmField
