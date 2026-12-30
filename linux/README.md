@@ -1,7 +1,8 @@
 # AutoClicker for Linux
 
-This is a small desktop version of the clicker. It clicks the selected mouse
-button at the pointer's current position until stopped.
+The compact desktop app supports multiple profiles. Each profile can repeat a
+mouse click or keyboard key on its own binding, interval, and hold/toggle mode.
+It starts with `R` for left-click and `T` for pressing `E`.
 
 ## Requirements
 
@@ -10,7 +11,8 @@ button at the pointer's current position until stopped.
 - An X11 desktop session
 
 Global keyboard hooks are provided by `pynput`. They work on X11; Wayland
-compositors may block global key capture by design.
+compositors may block global key capture by design. Actions run only while the
+active window title contains "Minecraft". `Esc` and `F12` stop all profiles.
 
 ## Run
 
@@ -26,14 +28,12 @@ Then install the Python dependency and launch:
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-python autoclicker.py
+python multiclicker.py
 ```
 
-Set the interval in milliseconds, choose left/right/middle click, and set
-shortcuts in `modifier+key` form (for example `F6` or `ctrl+alt+c`). The
-default toggle shortcut is `F6`; `Esc` always stops clicking immediately.
-Custom shortcuts are global while the program is running. Stop clicking before
-closing the window.
+Use Add/Edit to configure the trigger, action, interval, and activation mode.
+Intervals are limited to 50–600000 ms. Close the app or press Stop to disable
+all profiles.
 
 ## Build a standalone Linux executable
 

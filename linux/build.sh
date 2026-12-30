@@ -15,4 +15,4 @@ python3 -m PyInstaller \
   --hidden-import pynput._util.xorg \
   --hidden-import Xlib \
   --hidden-import Xlib.ext.xtest \
-  autoclicker.py
+  multiclicker.py
