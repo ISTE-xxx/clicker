@@ -3,17 +3,22 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QKeyCombination, Qt
+from PyQt6.QtGui import QKeySequence
+from PyQt6.QtWidgets import QApplication, QKeySequenceEdit
 
 from qt_multiclicker import (
     MainWindow,
     binding_is_unique,
+    binding_to_portable_text,
     create_profile,
     default_profiles,
     key_token,
     load_profiles,
     minecraft_is_foreground,
     normalize_binding,
+    sequence_edit_binding,
+    update_profile_bindings,
 )
 
 
@@ -26,8 +31,12 @@ class QtProfileTests(unittest.TestCase):
         )
 
     def test_binding_validation_and_uniqueness(self):
-        self.assertEqual(normalize_binding("F11"), "f11")
-        for value in ("", "ctrl+r", "F12", "Esc", "F13"):
+        self.assertEqual(normalize_binding("F24"), "f24")
+        self.assertEqual(normalize_binding("Ctrl+Shift+R"), "ctrl+shift+r")
+        self.assertEqual(normalize_binding("Ctrl+Alt+Delete"), "ctrl+alt+delete")
+        self.assertEqual(normalize_binding("Ctrl+Plus"), "ctrl++")
+        self.assertEqual(normalize_binding("MediaNext"), "media_next")
+        for value in ("", "F12", "Esc", "ctrl+shift", "r+t", "ctrl+ctrl+r"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalize_binding(value)
 
@@ -36,11 +45,76 @@ class QtProfileTests(unittest.TestCase):
         self.assertTrue(binding_is_unique(profiles, "r", editing_index=0))
         self.assertTrue(binding_is_unique(profiles, "t"))
 
+    def test_many_profiles_and_chord_activation_modes(self):
+        profiles = [
+            create_profile(f"F{index}", "mouse_left", 100, "hold")
+            for index in range(1, 12)
+        ] + [
+            create_profile(chr(ord("A") + index), "mouse_left", 100, "hold")
+            for index in range(9)
+        ]
+        self.assertEqual(len(profiles), 20)
+        self.assertTrue(binding_is_unique(profiles, "f21"))
+
+        hold = create_profile("Ctrl+Shift+R", "mouse_left", 100, "hold")
+        toggle = create_profile("Alt+T", "mouse_right", 100, "toggle")
+        update_profile_bindings([hold, toggle], {"ctrl", "shift"})
+        self.assertFalse(hold.active)
+        update_profile_bindings([hold, toggle], {"ctrl", "shift", "r"})
+        self.assertTrue(hold.active)
+        update_profile_bindings([hold, toggle], {"ctrl", "shift"})
+        self.assertFalse(hold.active)
+
+        update_profile_bindings([toggle], {"alt", "t"})
+        self.assertTrue(toggle.active)
+        update_profile_bindings([toggle], {"alt", "t"})
+        self.assertTrue(toggle.active)
+        update_profile_bindings([toggle], {"alt"})
+        update_profile_bindings([toggle], {"alt", "t"})
+        self.assertFalse(toggle.active)
+
     def test_rejects_bad_interval_and_key_action(self):
         with self.assertRaises(ValueError):
             create_profile("R", "mouse_left", 0, "hold")
         with self.assertRaises(ValueError):
-            create_profile("T", "keyboard", 100, "hold", "Enter")
+            create_profile("T", "keyboard", 100, "hold", "F36")
+
+    def test_keyboard_action_accepts_special_key_combinations(self):
+        profile = create_profile(
+            "Ctrl+F24", "keyboard", 100, "hold", "Ctrl+Shift+Space"
+        )
+        self.assertEqual(profile.binding, "ctrl+f24")
+        self.assertEqual(profile.key, "ctrl+shift+space")
+
+    def test_key_capture_preserves_modifier_chords(self):
+        app = QApplication.instance()
+        if app is None:
+            app = QApplication([])
+        editor = QKeySequenceEdit()
+        editor.setMaximumSequenceLength(1)
+        editor.setKeySequence(
+            QKeySequence(
+                "Ctrl+Alt+Delete",
+                QKeySequence.SequenceFormat.PortableText,
+            )
+        )
+        self.assertEqual(sequence_edit_binding(editor), "ctrl+alt+delete")
+        editor.setKeySequence(
+            QKeySequence(
+                QKeyCombination(
+                    Qt.KeyboardModifier.ControlModifier,
+                    Qt.Key.Key_Plus,
+                )
+            )
+        )
+        self.assertEqual(sequence_edit_binding(editor), "ctrl++")
+        editor.setKeySequence(
+            QKeySequence(
+                binding_to_portable_text("ctrl++"),
+                QKeySequence.SequenceFormat.PortableText,
+            )
+        )
+        self.assertEqual(sequence_edit_binding(editor), "ctrl++")
 
     def test_accepts_one_millisecond_click_interval(self):
         profile = create_profile("R", "mouse_left", 1, "hold")
@@ -60,8 +134,10 @@ class QtProfileTests(unittest.TestCase):
 
     def test_key_token_normalizes_character_and_stop_key(self):
         self.assertEqual(key_token(SimpleNamespace(char="T")), "t")
+        self.assertEqual(key_token(SimpleNamespace(char=" ")), "space")
+        self.assertEqual(key_token(SimpleNamespace(char="!")), "!")
+        self.assertEqual(key_token(SimpleNamespace(name="ctrl_l")), "ctrl")
         self.assertEqual(key_token(SimpleNamespace(name="esc")), "esc")
-        self.assertIsNone(key_token(SimpleNamespace(char=" ")))
 
     def test_active_window_guard(self):
         class FakeWindow:

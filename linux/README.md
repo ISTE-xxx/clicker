@@ -3,12 +3,14 @@
 The PyQt6 app has editable, persistent profiles for mouse clicks and repeated
 key presses. It starts with `R` for left-click and `T` for `E`; profiles can
 use hold or toggle mode and intervals from 1 to 600000 ms. `Esc` and `F12`
-stop all profiles.
+stop all profiles. There is no profile-count limit; the capture editor accepts
+keyboard keys, function keys, punctuation, media keys, and modifier chords.
 
 The animated dark-red menu uses Qt stylesheets and an original radial emblem.
 Input is sent only while Minecraft is the active window. X11 supports global
-bindings. The interface launches on Wayland too, but its compositor blocks
-global input injection; the app does not bypass that restriction.
+bindings. The interface launches on Wayland, but this build does not yet request
+the RemoteDesktop and GlobalShortcuts portals needed for global input there.
+Use an X11 session until those permissions are supported.
 
 ## Run from source
 

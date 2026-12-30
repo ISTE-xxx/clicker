@@ -18,7 +18,7 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
 )
-from PyQt6.QtGui import QColor, QPainter, QPen, QRadialGradient
+from PyQt6.QtGui import QColor, QKeySequence, QPainter, QPen, QRadialGradient
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -31,7 +31,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
+    QKeySequenceEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -46,6 +46,105 @@ MIN_INTERVAL_MS = 1
 MAX_INTERVAL_MS = 600_000
 FOCUS_CHECK_INTERVAL_MS = 10
 STOP_KEYS = {"esc", "f12"}
+MODIFIER_ORDER = ("ctrl", "alt", "alt_gr", "shift", "cmd")
+MODIFIER_ALIASES = {
+    "ctrl": "ctrl",
+    "control": "ctrl",
+    "alt": "alt",
+    "altgr": "alt_gr",
+    "alt_gr": "alt_gr",
+    "shift": "shift",
+    "cmd": "cmd",
+    "command": "cmd",
+    "meta": "cmd",
+    "super": "cmd",
+    "win": "cmd",
+    "windows": "cmd",
+}
+KEY_ALIASES = {
+    "ctrl_l": "ctrl",
+    "ctrl_r": "ctrl",
+    "alt_l": "alt",
+    "alt_r": "alt",
+    "shift_l": "shift",
+    "shift_r": "shift",
+    "cmd_l": "cmd",
+    "cmd_r": "cmd",
+    "escape": "esc",
+    "return": "enter",
+    "spacebar": "space",
+    "pageup": "page_up",
+    "pgup": "page_up",
+    "pagedown": "page_down",
+    "pgdown": "page_down",
+    "pgdn": "page_down",
+    "capslock": "caps_lock",
+    "numlock": "num_lock",
+    "scrolllock": "scroll_lock",
+    "print": "print_screen",
+    "printscreen": "print_screen",
+    "medianext": "media_next",
+    "medianexttrack": "media_next",
+    "mediaplaypause": "media_play_pause",
+    "mediaprevious": "media_previous",
+    "mediaprev": "media_previous",
+    "mediastop": "media_stop",
+    "volumeup": "media_volume_up",
+    "volumedown": "media_volume_down",
+    "volumemute": "media_volume_mute",
+    "backspace": "backspace",
+    "delete": "delete",
+    "del": "delete",
+    "insert": "insert",
+    "ins": "insert",
+    "plus": "+",
+    "comma": ",",
+    "period": ".",
+    "dot": ".",
+    "minus": "-",
+    "hyphen": "-",
+    "equal": "=",
+    "equals": "=",
+    "slash": "/",
+    "backslash": "\\",
+    "semicolon": ";",
+    "apostrophe": "'",
+    "quote": "'",
+    "bracketleft": "[",
+    "bracketright": "]",
+    "grave": "`",
+    "tilde": "~",
+}
+SPECIAL_KEYS = {
+    "backspace",
+    "caps_lock",
+    "delete",
+    "down",
+    "end",
+    "enter",
+    "esc",
+    "home",
+    "insert",
+    "left",
+    "menu",
+    "media_next",
+    "media_play_pause",
+    "media_previous",
+    "media_stop",
+    "media_volume_down",
+    "media_volume_mute",
+    "media_volume_up",
+    "num_lock",
+    "page_down",
+    "page_up",
+    "pause",
+    "print_screen",
+    "right",
+    "scroll_lock",
+    "space",
+    "tab",
+    "up",
+}
 ACTION_LABELS = {
     "mouse_left": "Левый клик",
     "mouse_right": "Правый клик",
@@ -63,15 +162,106 @@ class Profile:
     key: str = ""
     active: bool = False
     next_action_at: float = 0.0
+    trigger_latched: bool = False
 
 
-def normalize_binding(value: str) -> str:
-    token = value.strip().lower()
-    if token in STOP_KEYS:
-        raise ValueError("Esc и F12 зарезервированы для остановки.")
-    if re.fullmatch(r"[a-z0-9]", token) or re.fullmatch(r"f(?:[1-9]|1[0-1])", token):
+def split_binding(value):
+    value = value.strip()
+    if value == "+":
+        return ["+"]
+    if value.endswith("++"):
+        return value[:-2].split("+") + ["+"]
+    return value.split("+")
+
+
+def canonical_key_token(value):
+    token = value.strip().lower().replace(" ", "_")
+    token = MODIFIER_ALIASES.get(token, KEY_ALIASES.get(token, token))
+    if token in MODIFIER_ORDER:
         return token
-    raise ValueError("Назначьте одну букву, цифру или клавишу F1–F11.")
+    if len(token) == 1 and token.isprintable():
+        return token
+    if token in SPECIAL_KEYS or re.fullmatch(r"f(?:[1-9]|[12][0-9]|3[0-5])", token):
+        return token
+    raise ValueError(f"Неподдерживаемая клавиша: {value}")
+
+
+def normalize_binding(value: str, reserve_stop=True) -> str:
+    parts = split_binding(value)
+    if not parts or any(not part.strip() for part in parts):
+        raise ValueError("Нажмите комбинацию клавиш для бинда.")
+
+    tokens = [canonical_key_token(part) for part in parts]
+    if len(set(tokens)) != len(tokens):
+        raise ValueError("В комбинации есть повторяющиеся клавиши.")
+    modifiers = [token for token in MODIFIER_ORDER if token in tokens]
+    keys = [token for token in tokens if token not in MODIFIER_ORDER]
+    if len(keys) != 1:
+        raise ValueError("Комбинация должна содержать одну основную клавишу.")
+    if reserve_stop and any(token in STOP_KEYS for token in tokens):
+        raise ValueError("Esc и F12 зарезервированы для аварийной остановки.")
+    return "+".join(modifiers + keys)
+
+
+def binding_to_portable_text(binding):
+    display_names = {
+        "alt_gr": "AltGr",
+        "cmd": "Meta",
+        "ctrl": "Ctrl",
+        "esc": "Esc",
+        "enter": "Return",
+        "media_next": "MediaNext",
+        "media_play_pause": "MediaPlay",
+        "media_previous": "MediaPrevious",
+        "media_stop": "MediaStop",
+        "media_volume_down": "VolumeDown",
+        "media_volume_mute": "VolumeMute",
+        "media_volume_up": "VolumeUp",
+        "page_down": "PageDown",
+        "page_up": "PageUp",
+        "print_screen": "Print",
+        "shift": "Shift",
+        "space": "Space",
+        "tab": "Tab",
+        "+": "+",
+        ",": "Comma",
+        ".": "Period",
+        "/": "Slash",
+        "\\": "Backslash",
+        ";": "Semicolon",
+        "'": "Apostrophe",
+        "[": "BracketLeft",
+        "]": "BracketRight",
+        "`": "QuoteLeft",
+        "-": "Minus",
+        "=": "Equal",
+    }
+    return "+".join(
+        display_names.get(token, token.upper() if token.startswith("f") else token.upper())
+        for token in split_binding(binding)
+    )
+
+
+def sequence_edit_binding(editor, reserve_stop=True):
+    sequence = editor.keySequence()
+    if sequence.isEmpty():
+        raise ValueError("Нажмите комбинацию клавиш для бинда.")
+    if sequence.count() != 1:
+        raise ValueError("Укажите одну комбинацию, без последовательности.")
+    return normalize_binding(
+        sequence.toString(QKeySequence.SequenceFormat.PortableText),
+        reserve_stop=reserve_stop,
+    )
+
+
+def update_profile_bindings(profiles, pressed_keys):
+    for profile in profiles:
+        chord_active = set(split_binding(profile.binding)).issubset(pressed_keys)
+        if profile.mode == "hold":
+            profile.active = chord_active
+        elif chord_active and not profile.trigger_latched:
+            profile.active = not profile.active
+        profile.trigger_latched = chord_active
 
 
 def create_profile(binding, action, interval, mode, key="") -> Profile:
@@ -92,9 +282,7 @@ def create_profile(binding, action, interval, mode, key="") -> Profile:
     if mode not in ("hold", "toggle"):
         raise ValueError("Выберите режим удержания или переключения.")
 
-    key = key.strip().lower()
-    if action == "keyboard" and not re.fullmatch(r"[a-z0-9]", key):
-        raise ValueError("Клавиша для повтора — одна буква или цифра.")
+    key = normalize_binding(key, reserve_stop=False) if action == "keyboard" else ""
     return Profile(binding, action, interval_ms, mode, key)
 
 
@@ -107,13 +295,16 @@ def binding_is_unique(profiles, binding, editing_index=None):
 
 def key_token(key):
     char = getattr(key, "char", None)
-    if char and len(char) == 1 and char.isascii() and char.isalnum():
-        return char.lower()
+    if char == " ":
+        return "space"
+    if char and len(char) == 1 and char.isprintable():
+        return canonical_key_token(char)
     name = getattr(key, "name", None)
     if name:
-        token = name.lower()
-        if token in STOP_KEYS or re.fullmatch(r"f(?:[1-9]|1[0-1])", token):
-            return token
+        try:
+            return canonical_key_token(name)
+        except ValueError:
+            return None
     return None
 
 
@@ -233,8 +424,15 @@ class ProfileDialog(QDialog):
         layout = QVBoxLayout(self)
         form = QFormLayout()
         form.setVerticalSpacing(12)
-        self.binding = QLineEdit(profile.binding.upper() if profile else "")
-        self.binding.setMaxLength(4)
+        self.binding = QKeySequenceEdit()
+        self.binding.setMaximumSequenceLength(1)
+        if profile:
+            self.binding.setKeySequence(
+                QKeySequence(
+                    binding_to_portable_text(profile.binding),
+                    QKeySequence.SequenceFormat.PortableText,
+                )
+            )
         self.action = QComboBox()
         for key, label in ACTION_LABELS.items():
             self.action.addItem(label, key)
@@ -242,8 +440,14 @@ class ProfileDialog(QDialog):
             self.action.setCurrentIndex(
                 self.action.findData(profile.action)
             )
-        self.key = QLineEdit(profile.key.upper() if profile else "E")
-        self.key.setMaxLength(1)
+        self.key = QKeySequenceEdit()
+        self.key.setMaximumSequenceLength(1)
+        self.key.setKeySequence(
+            QKeySequence(
+                binding_to_portable_text(profile.key if profile else "e"),
+                QKeySequence.SequenceFormat.PortableText,
+            )
+        )
         self.interval = QSpinBox()
         self.interval.setRange(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
         self.interval.setSingleStep(50)
@@ -255,9 +459,9 @@ class ProfileDialog(QDialog):
         if profile:
             self.mode.setCurrentIndex(self.mode.findData(profile.mode))
 
-        form.addRow("Клавиша запуска", self.binding)
+        form.addRow("Бинд запуска", self.binding)
         form.addRow("Действие", self.action)
-        self.key_label = QLabel("Повторять клавишу")
+        self.key_label = QLabel("Повторять клавишу/комбинацию")
         form.addRow(self.key_label, self.key)
         form.addRow("Интервал", self.interval)
         form.addRow("Режим", self.mode)
@@ -281,11 +485,11 @@ class ProfileDialog(QDialog):
     def save(self):
         try:
             self.result_profile = create_profile(
-                self.binding.text(),
+                sequence_edit_binding(self.binding),
                 self.action.currentData(),
                 self.interval.value(),
                 self.mode.currentData(),
-                self.key.text(),
+                sequence_edit_binding(self.key, reserve_stop=False),
             )
         except ValueError as error:
             QMessageBox.warning(self, "Проверьте профиль", str(error))
@@ -303,6 +507,7 @@ class MainWindow(QMainWindow):
         self.config_path = config_path
         self.events = queue.Queue()
         self.pressed_keys = set()
+        self.active_keys = set()
         self.pressed_keys_lock = threading.Lock()
         self.listener = None
         self.running = False
@@ -407,9 +612,8 @@ class MainWindow(QMainWindow):
         card_layout.addWidget(self.table)
 
         controls = QHBoxLayout()
-        self.add_button = QPushButton("＋")
-        self.add_button.setObjectName("iconButton")
-        self.add_button.setToolTip("Добавить профиль")
+        self.add_button = QPushButton("＋ Добавить")
+        self.add_button.setToolTip("Добавить ещё один профиль (лимита нет)")
         self.edit_button = QPushButton("Изменить")
         self.edit_button.setObjectName("iconButton")
         self.remove_button = QPushButton("Удалить")
@@ -562,6 +766,7 @@ class MainWindow(QMainWindow):
             return
         with self.pressed_keys_lock:
             self.pressed_keys.clear()
+        self.active_keys.clear()
         listener = self.keyboard.Listener(
             on_press=self.on_key_press,
             on_release=self.on_key_release,
@@ -601,6 +806,8 @@ class MainWindow(QMainWindow):
         for profile in self.profiles:
             profile.active = False
             profile.next_action_at = 0.0
+            profile.trigger_latched = False
+        self.active_keys.clear()
         self.start_button.setText("ЗАПУСТИТЬ ПРОФИЛИ")
         self.set_editing_enabled(True)
         self.state_pill.setText("READY")
@@ -638,13 +845,11 @@ class MainWindow(QMainWindow):
                 break
             if not self.running:
                 continue
-            for profile in self.profiles:
-                if profile.binding != token:
-                    continue
-                if event == "press":
-                    profile.active = True if profile.mode == "hold" else not profile.active
-                elif event == "release" and profile.mode == "hold":
-                    profile.active = False
+            if event == "press":
+                self.active_keys.add(token)
+            elif event == "release":
+                self.active_keys.discard(token)
+            update_profile_bindings(self.profiles, self.active_keys)
 
         if self.running:
             now = time.monotonic()
@@ -688,9 +893,20 @@ class MainWindow(QMainWindow):
             button = getattr(self.mouse.Button, profile.action.removeprefix("mouse_"))
             self.mouse_controller.click(button, 1)
         else:
-            key = self.keyboard.KeyCode.from_char(profile.key)
-            self.keyboard_controller.press(key)
-            self.keyboard_controller.release(key)
+            keys = []
+            for token in split_binding(profile.key):
+                key = getattr(self.keyboard.Key, token, None)
+                if key is None:
+                    key = self.keyboard.KeyCode.from_char(token)
+                keys.append(key)
+            pressed = []
+            try:
+                for key in keys:
+                    self.keyboard_controller.press(key)
+                    pressed.append(key)
+            finally:
+                for key in reversed(pressed):
+                    self.keyboard_controller.release(key)
 
     def closeEvent(self, event):
         self.stop_all()
