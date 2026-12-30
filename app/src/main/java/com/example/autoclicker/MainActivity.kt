@@ -11,6 +11,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import java.text.NumberFormat
@@ -41,7 +42,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnFast).setOnClickListener { setIntervalPreset(250L) }
 
         findViewById<Button>(R.id.btnAccessibility).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            showAccessibilitySetupDialog()
         }
         findViewById<Button>(R.id.btnOverlay).setOnClickListener {
             openOverlaySettings()
@@ -95,6 +96,30 @@ class MainActivity : AppCompatActivity() {
             Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
         }
         startActivity(intent)
+    }
+
+    private fun showAccessibilitySetupDialog() {
+        val message = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            R.string.accessibility_setup_android_13
+        } else {
+            R.string.accessibility_setup_general
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.accessibility_setup_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.open_accessibility_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .setNeutralButton(R.string.open_app_info) { _, _ ->
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun refreshStatus() {

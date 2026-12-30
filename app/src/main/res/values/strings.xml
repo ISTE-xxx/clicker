@@ -4,9 +4,9 @@
     <string name="tagline">Точность шиноби. Твой темп.</string>
     <string name="avatar_description">Оригинальный аватар ниндзя</string>
     <string name="session_title">ВСЕГО НАЖАТИЙ</string>
-    <string name="permissions_pending">Для запуска разрешите доступность и показ поверх окон.</string>
+    <string name="permissions_pending">Для запуска разрешите доступность и показ поверх окон. Если Android 13+ блокирует переключатель, откройте информацию о приложении и разрешите ограниченные настройки.</string>
     <string name="permissions_ready">Все разрешения готовы. Выберите точку и запускайте.</string>
-    <string name="permissions_missing_accessibility">Включите службу доступности и разрешите показ поверх окон.</string>
+    <string name="permissions_missing_accessibility">Включите службу доступности и разрешите показ поверх окон. Если Android 13+ блокирует переключатель, откройте информацию о приложении → ⋮ → «Разрешить ограниченные настройки».</string>
     <string name="permissions_missing_overlay">Разрешите показ поверх окон, чтобы открыть панель.</string>
     <string name="interval_label">Интервал нажатий</string>
     <string name="interval_hint">1000</string>
@@ -20,6 +20,11 @@
     <string name="status_ready">ГОТОВО</string>
     <string name="footer_hint">Плавающую панель можно перемещать по экрану</string>
     <string name="accessibility_button">①  Настроить службу доступности</string>
+    <string name="accessibility_setup_title">Настройка разрешения</string>
+    <string name="accessibility_setup_general">В настройках доступности выберите AutoClicker и включите службу. Android не позволяет приложению включить это разрешение самостоятельно.</string>
+    <string name="accessibility_setup_android_13">Выберите AutoClicker в настройках доступности и включите службу. Если переключатель заблокирован после установки APK, откройте информацию о приложении, нажмите ⋮ и выберите «Разрешить ограниченные настройки». Затем вернитесь сюда и включите службу.</string>
+    <string name="open_accessibility_settings">Настройки доступности</string>
+    <string name="open_app_info">Информация о приложении</string>
     <string name="overlay_button">②  Разрешить показ поверх окон</string>
     <string name="start_button">ОТКРЫТЬ ПЛАВАЮЩУЮ ПАНЕЛЬ</string>
     <string name="interval_error">Введите интервал от 1 до 600000 мс.</string>
