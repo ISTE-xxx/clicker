@@ -15,4 +15,5 @@ python3 -m PyInstaller \
   --hidden-import pynput._util.xorg \
   --hidden-import Xlib \
   --hidden-import Xlib.ext.xtest \
-  multiclicker.py
+  --add-data "$(pwd)/theme.qss:." \
+  autoclicker.py

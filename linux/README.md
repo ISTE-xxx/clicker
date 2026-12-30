@@ -1,43 +1,34 @@
 # AutoClicker for Linux
 
-The compact desktop app supports multiple profiles. Each profile can repeat a
-mouse click or keyboard key on its own binding, interval, and hold/toggle mode.
-It starts with `R` for left-click and `T` for pressing `E`.
+The PyQt6 app has editable, persistent profiles for mouse clicks and repeated
+key presses. It starts with `R` for left-click and `T` for `E`; profiles can
+use hold or toggle mode and intervals from 1 to 600000 ms. `Esc` and `F12`
+stop all profiles.
 
-## Requirements
+The animated dark-red menu uses Qt stylesheets and an original radial emblem.
+Input is sent only while Minecraft is the active window. X11 supports global
+bindings. The interface launches on Wayland too, but its compositor blocks
+global input injection; the app does not bypass that restriction.
 
-- Python 3.10+
-- Tkinter
-- An X11 desktop session
+## Run from source
 
-Global keyboard hooks are provided by `pynput`. They work on X11; Wayland
-compositors may block global key capture by design. Actions run only while the
-active window title contains "Minecraft". `Esc` and `F12` stop all profiles.
-
-## Run
-
-On Debian/Ubuntu, install Tkinter if needed:
+For an X11 session on Debian/Ubuntu, install the Qt platform libraries:
 
 ```sh
-sudo apt install python3-tk
+sudo apt install libxcb-cursor0 libxcb-xkb1 libxcb-icccm4 libxcb-keysyms1 \
+  libxcb-image0 libxcb-render-util0 libxkbcommon-x11-0
 ```
-
-Then install the Python dependency and launch:
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-python multiclicker.py
+python autoclicker.py
 ```
 
-Use Add/Edit to configure the trigger, action, interval, and activation mode.
-Intervals are limited to 50–600000 ms. Close the app or press Stop to disable
-all profiles.
+## Build
 
-## Build a standalone Linux executable
-
-The repository includes an x86-64 build at `dist/AutoClicker`. To rebuild it:
+The repository includes an x86-64 executable at `dist/AutoClicker`.
 
 ```sh
 python3 -m venv .build-venv
@@ -45,6 +36,3 @@ python3 -m venv .build-venv
 python -m pip install -r build-requirements.txt
 ./build.sh
 ```
-
-The build needs the same Tkinter/X11 system libraries as the app. The resulting
-executable is in `dist/AutoClicker`.
